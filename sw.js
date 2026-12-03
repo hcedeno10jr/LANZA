@@ -1,8 +1,8 @@
 // LANZA service worker: offline app shell + automatic updates.
 // Bump VERSION on every release (the deploy checklist in README.md says so).
 // The page reloads into the new version on its own, but never during a practice.
-const VERSION = 'lanza-2.37.1';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png', './i18n.js', './privacy.html', './strava/connect.svg', './strava/powered.svg'];
+const VERSION = 'lanza-2.38.0';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './icon-180.png', './i18n.js', './privacy.html', './strava/connect.svg', './strava/powered.svg', './qrcode.min.js'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

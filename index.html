@@ -86,6 +86,7 @@ a{color:var(--text)}
 .install .t{font-weight:600;font-size:14.5px}
 .install .d{font-size:12.5px;color:var(--muted);margin-top:2px;line-height:1.45}
 .install .d svg{vertical-align:-3px}
+.install .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.install .acts .btn{width:auto;flex:1 1 auto;padding-inline:16px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center}.install .acts:empty,.install .acts:not(:has(.btn:not(.hidden))){display:none}
 .install .x{margin-inline-start:auto;align-self:flex-start;color:var(--faint);padding:2px 4px;font-size:18px;line-height:1}
 .btn-google{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:48px;border-radius:999px;background:#fff;color:#1f1f1f;font:600 15px/1 -apple-system,system-ui,'Segoe UI',Roboto,sans-serif}
 .btn-connect{display:flex;justify-content:center;width:100%;padding:0;background:none;border:0}.btn-connect img{display:block;height:48px;width:auto}
@@ -515,7 +516,7 @@ nav.tabs button.on svg{animation:m-pop .45s var(--ease-spring)}
     </div>
   </div>
   <div class="body">
-    <div class="card install hidden" id="installCard"><img src="icon-180.png" alt=""><div><div class="t">Install LANZA on your phone</div><div class="d" id="installHow"></div><button class="btn sm primary hidden" id="installBtn" style="margin-top:8px">Install</button></div><button class="x" id="installX" aria-label="Close">&times;</button></div>
+    <div class="card install hidden" id="installCard"><img src="icon-180.png" alt=""><div><div class="t" id="installTitle"></div><div class="d" id="installHow"></div><div class="acts"><button class="btn sm primary hidden" id="installBtn">Install</button><a class="btn sm primary hidden" id="escapeBtn"></a><button class="btn sm hidden" id="copyLinkBtn">Copy link</button></div></div><button class="x" id="installX" aria-label="Close">&times;</button></div>
     <div class="card pausedcard hidden" id="pausedCard"><div><div class="t">Paused session</div><div class="cap" id="pausedInfo"></div></div><div class="row"><button class="btn sm" id="pausedFinish">Finish</button><button class="btn sm primary" id="pausedResume">Resume</button></div></div>
     <div class="card firstcard hidden" id="firstCard"><div class="t">Your first session</div><div class="soft" style="margin-top:4px">Pick a target, step back, throw 20. Tap make or miss, or just say it.</div></div>
     <div class="teampulse hidden" id="teamPulse"></div>
@@ -694,6 +695,7 @@ nav.tabs button.on svg{animation:m-pop .45s var(--ease-spring)}
       <div class="card"><div class="label-row"><span class="cap">Recent sessions</span></div><div class="list" id="teamRecent"></div></div>
       <div class="card" style="text-align:center"><div class="cap">Team code</div><div class="code" id="teamCodeOut"></div>
         <button class="btn primary" id="inviteTeam" style="margin-top:12px">Invite teammates</button>
+        <button class="btn" id="practiceQr" style="margin-top:10px">Practice QR code</button>
         <button class="btn" id="renameTeam" style="margin-top:10px">Edit name and color</button>
         <button class="btn" id="joinAnother" style="margin-top:10px">Join another team</button>
         <div class="seg" style="margin-top:10px"><button id="copyCode">Copy code</button><button id="refreshTeam">Refresh</button><button id="leaveTeam">Leave</button></div></div>
@@ -787,6 +789,16 @@ nav.tabs button.on svg{animation:m-pop .45s var(--ease-spring)}
   </div>
 </div>
 
+<!-- Practice QR: shown on one phone at the field, teammates scan it, join the team and start throwing -->
+<div class="modal-bg hidden" id="qrModal">
+  <div class="modal">
+    <div class="cap" id="qrCap"></div>
+    <h2 style="margin:0" id="qrTitle"></h2>
+    <div id="qrBox" style="background:#fff;border-radius:22px;padding:16px;width:min(300px,78vw);aspect-ratio:1;margin:0 auto;display:grid;place-items:center"></div>
+    <p class="note" style="margin:0;font-size:14px">Teammates scan this with their camera. They join the team and their first throw is one tap away.</p>
+    <button class="btn" id="qrClose">Close</button>
+  </div>
+</div>
 <div class="modal-bg hidden" id="bestModal">
   <div class="modal">
     <div class="cap">Your best sessions</div>
@@ -881,7 +893,7 @@ nav.tabs button.on svg{animation:m-pop .45s var(--ease-spring)}
    ============================================================================= */
 (() => {
 'use strict';
-const APP_VERSION = '2.37.1';
+const APP_VERSION = '2.38.0';
 
 /* BRAND: words and hero images. Colors are the tokens at the top of the CSS.
    heroPhotos: drop real photos next to index.html (e.g. 'hero-home.jpg') and name
@@ -2623,7 +2635,7 @@ $('acctInstall').onclick = () => { $('acctModal').classList.add('hidden'); doIns
 
 /* ---------- usage counts: daily totals only, no ids (see netlify/functions/usage-core.mjs) ---------- */
 // Where this phone first came from: ?src=strava (Strava post link), ?src=invite, or another site.
-(() => { if (LS.get('src', null)) return; const q = new URLSearchParams(location.search).get('src'); let r = ''; try { r = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch {} LS.set('src', q || (r && r !== location.hostname ? r : 'direct')); })();
+(() => { if (LS.get('src', null)) return; const q = new URLSearchParams(location.search).get('src'); let r = ''; try { r = document.referrer ? new URL(document.referrer).hostname.replace(/^www\./, '') : ''; } catch {} LS.set('src', q || (r && r !== location.hostname ? r : /Instagram/.test(navigator.userAgent) ? 'ig' : 'direct')); })();
 // A finished session, plus whether it was this phone's first ever or a return on a later day.
 function trackSession() {
   track('session');
@@ -2781,26 +2793,46 @@ $('deleteBackup').onclick = async () => {
 /* ---------- install to the home screen ---------- */
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const UA = navigator.userAgent, isIOS = /iPhone|iPad|iPod/.test(UA) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-const isMobile = isIOS || /Android/i.test(UA), inApp = /Instagram|FBAN|FBAV|WhatsApp|Line\//i.test(UA);
+const isMobile = isIOS || /Android/i.test(UA), inApp = /Instagram|FBAN|FBAV/i.test(UA);
 let installEvt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; renderInstall(); });
 window.addEventListener('appinstalled', () => { installEvt = null; renderInstall(); });
 const canInstall = () => !standalone() && (isIOS || !!installEvt);
 const SHARE_ICON = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/></svg>';
 function renderInstall() {
-  const show = canInstall() && isMobile && !LS.get('installHidden', false);
+  // Instagram's own browser keeps nothing for long and can't add LANZA to the home screen, so first get people out of it.
+  const show = inApp ? !standalone() && !LS.get('inAppHidden', false) : canInstall() && isMobile && !LS.get('installHidden', false);
   $('installCard').classList.toggle('hidden', !show);
-  $('installBtn').classList.toggle('hidden', !installEvt);
+  $('installBtn').classList.toggle('hidden', inApp || !installEvt);
+  $('escapeBtn').classList.toggle('hidden', !inApp || !escapeUrl());
+  $('copyLinkBtn').classList.toggle('hidden', !inApp);
+  if (inApp) {
+    const b = isIOS ? 'Safari' : 'Chrome';
+    $('installTitle').textContent = tr('Open LANZA in {browser}', { browser: b });
+    $('installHow').textContent = tr('Instagram’s browser forgets your scores. Tap ··· at the top and open this page in your browser, or use the button.');
+    $('escapeBtn').textContent = tr('Open in {browser}', { browser: b }); $('escapeBtn').href = escapeUrl();
+    return;
+  }
+  $('installTitle').textContent = tr(state.sessions.length ? 'Install LANZA on your phone' : 'Save LANZA for practice');
   $('installHow').innerHTML = installEvt ? tr('Full screen, works offline, one tap from your home screen.')
-    : inApp ? tr('Open this page in Safari, then tap Share and “Add to Home Screen”.')
-    : tr('Tap {icon} Share, then “Add to Home Screen”.', { icon: SHARE_ICON });
+    : tr('Tap {icon} Share, then “Add to Home Screen”.', { icon: SHARE_ICON }) + (state.sessions.length ? '' : ' ' + tr('It’s one tap away when you get to the field.'));
 }
+// One tap out of the in-app browser: Safari's own link scheme on iPhone (iOS 17+), a Chrome intent on Android.
+function escapeUrl() {
+  const u = `${location.host}/?src=${encodeURIComponent(LS.get('src', 'ig'))}`;
+  if (isIOS) return `x-safari-https://${u}`;
+  if (/Android/i.test(UA)) return `intent://${u}#Intent;scheme=https;package=com.android.chrome;end`;
+  return '';
+}
+$('escapeBtn').onclick = () => track('escape');
+$('copyLinkBtn').onclick = () => { track('escape'); copyText(`${location.origin}/?src=${encodeURIComponent(LS.get('src', 'ig'))}`); };
+if (inApp && !standalone()) { const today = new Date().toISOString().slice(0, 10); if (LS.get('inAppDay', '') !== today) { LS.set('inAppDay', today); track('inapp'); } }
 async function doInstall() {
   if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch {} installEvt = null; renderInstall(); return; }
   LS.del('installHidden'); showView('setup'); renderInstall(); window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 $('installBtn').onclick = doInstall;
-$('installX').onclick = () => { LS.set('installHidden', true); renderInstall(); };
+$('installX').onclick = () => { LS.set(inApp ? 'inAppHidden' : 'installHidden', true); renderInstall(); };
 function renderStravaBox(msg, cls) {
   if (!current) return;
   const btn = $('stravaUpload'), st = $('stravaStatus');
@@ -2962,7 +2994,7 @@ function runPending(p) {
   if (p.name) $('nameInput').value = p.name;
   if (p.t === 'join') joinTeam(p.code, p.tn || '');
   else if (p.t === 'create') createTeam();
-  else if (p.t === 'invite') { joinTeam(p.code, p.tn || ''); if (p.cap) setTeamMeta(p.code, { owner: true, ck: p.cap }); showView('team'); }
+  else if (p.t === 'invite') { joinTeam(p.code, p.tn || ''); if (p.cap) setTeamMeta(p.code, { owner: true, ck: p.cap }); if (p.go && !session) { showView('setup'); setTimeout(tryStart, 400); } else showView('team'); }
 }
 function renderAccount() {
   const el = $('acctAccount'), a = state.account;
@@ -3165,6 +3197,24 @@ $('inviteTeam').onclick = () => {
   const text = tr('Join my team {code} on {app} and log your throwing practice.', { code: nm ? `${nm} (${state.profile.team})` : state.profile.team, app: BRAND.name });
   if (navigator.share) navigator.share({ title: BRAND.name, text, url }).catch(() => {}); else copyText(`${text} ${url}`);
 };
+// Practice QR: a ready link (join this team, then go straight to a session) as a QR code, drawn with the bundled qrcode-generator.
+let qrLib = null;
+function loadQr() { return qrLib || (qrLib = new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'qrcode.min.js'; sc.onload = () => ok(window.qrcode); sc.onerror = () => { qrLib = null; no(); }; document.head.appendChild(sc); })); }
+$('practiceQr').onclick = async () => {
+  const code = state.profile.team; if (!code) return;
+  const nm = (activeTeam() || {}).name || state.profile.teamName || '';
+  const url = `${location.origin}/?team=${encodeURIComponent(code)}${nm ? '&tn=' + encodeURIComponent(nm) : ''}&src=qr&go=1`;
+  try {
+    const q = (await loadQr())(0, 'M'); q.addData(url); q.make();
+    $('qrBox').innerHTML = q.createSvgTag({ cellSize: 6, margin: 0, scalable: true });
+    const svg = $('qrBox').querySelector('svg'); if (svg) { svg.style.width = '100%'; svg.style.height = '100%'; }
+  } catch { toast(tr('Couldn’t reach the server. Try again.')); return; }
+  $('qrCap').textContent = tr('Practice QR code'); $('qrTitle').textContent = tr('Scan to throw with {team}', { team: nm || code });
+  $('qrModal').classList.remove('hidden'); track('qr');
+  try { if ('wakeLock' in navigator) qrWake = await navigator.wakeLock.request('screen'); } catch {}
+};
+let qrWake = null;
+$('qrClose').onclick = () => { $('qrModal').classList.add('hidden'); try { qrWake && qrWake.release(); } catch {} qrWake = null; };
 $('leaveTeam').onclick = () => { memberPing(state.profile.team, 'leave'); dropTeam(state.profile.team); };
 function dropTeam(code) {
   const rest = teamsList().filter(t => t.code !== code);
@@ -3866,14 +3916,14 @@ function openInvite(code) {
     const name = $('inviteName').value.trim();
     if (!name && !state.strava && !state.account && !signInReady()) { toast(tr('Add your name so teammates know who you are')); $('inviteName').focus(); return; }
     $('inviteModal').classList.add('hidden'); nextIntro();
-    needAccount({ t: 'invite', code, tn: inviteTeamName, name, cap: inviteCap || undefined });
+    needAccount({ t: 'invite', code, tn: inviteTeamName, name, cap: inviteCap || undefined, go: goParam || undefined });
   };
   $('inviteNo').onclick = () => { $('inviteModal').classList.add('hidden'); nextIntro(); };
 }
 
 const intro = [];
 function nextIntro() { const f = intro.shift(); if (f) f(); }
-if (LS0('lang') == null && !/^lanza-lang:/.test(window.name) && LANGS.length > 1) intro.push(() => openLang(true));
+// No language screen on first open: the app already speaks the phone's language. It can be changed in the You sheet.
 // New players go straight to Home and throw; the intro screens come after their first session.
 if (!LS.get('onboarded', false) && state.sessions.length) LS.set('onboarded', true);
 if (inviteCode) intro.push(() => openInvite(inviteCode));
