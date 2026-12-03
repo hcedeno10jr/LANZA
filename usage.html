@@ -184,9 +184,9 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--blue-hi);outlin
 <div class="foot">Counts only. No names, no ids. Opens and sessions are counted per app launch and per finished practice.</div>
 </main>
 <script>
-const EV = ['open', 'install', 'session', 'strava_post', 'team_join', 'invite_open', 'story', 'ad_offer', 'ad_view', 'ad_nofill', 'first_open', 'start', 'target', 'throw1', 'first_session', 'return', 'remind', 'nudge'];
+const EV = ['open', 'install', 'session', 'strava_post', 'team_join', 'invite_open', 'story', 'ad_offer', 'ad_view', 'ad_nofill', 'first_open', 'start', 'target', 'throw1', 'first_session', 'return', 'remind', 'nudge', 'inapp', 'escape', 'qr'];
 const FUN = [['open', 'Opened the app'], ['start', 'Tapped Start'], ['target', 'Picked a target'], ['throw1', 'Logged a throw'], ['session', 'Finished a session']];
-const FUN2 = [['first_open', 'New phones (first open)'], ['first_session', 'First ever session'], ['return', 'Came back on a later day'], ['remind', 'Added a reminder'], ['nudge', 'Captain nudges sent']];
+const FUN2 = [['first_open', 'New phones (first open)'], ['first_session', 'First ever session'], ['return', 'Came back on a later day'], ['inapp', 'Opened inside Instagram'], ['escape', 'Left Instagram for the browser'], ['qr', 'Practice QR shown'], ['nudge', 'Captain nudges sent']];
 let funDays = 7, funAll = [];
 function renderFunnel(all) {
   funAll = all;
@@ -196,7 +196,7 @@ function renderFunnel(all) {
   $('fun').innerHTML = FUN.map(([, l], i) => row(l, a[i], i ? a[i - 1] : null, a[0])).join('') +
     '<div style="height:6px"></div>' + FUN2.map(([, l], i) => row(l, b[i], i === 1 ? b[0] : null, Math.max(...b, 1), true)).join('');
 }
-const NAMES = { open: 'Opens', install: 'Installs', session: 'Sessions', strava_post: 'Strava posts', team_join: 'Team joins', invite_open: 'Invite opens', story: 'Story shares', ad_offer: 'Ad offers', ad_view: 'Ads watched', ad_nofill: 'No ad available', first_open: 'New phones', start: 'Start taps', target: 'Targets picked', throw1: 'First throws', first_session: 'First sessions', return: 'Returns', remind: 'Reminders', nudge: 'Captain nudges' };
+const NAMES = { open: 'Opens', install: 'Installs', session: 'Sessions', strava_post: 'Strava posts', team_join: 'Team joins', invite_open: 'Invite opens', story: 'Story shares', ad_offer: 'Ad offers', ad_view: 'Ads watched', ad_nofill: 'No ad available', first_open: 'New phones', start: 'Start taps', target: 'Targets picked', throw1: 'First throws', first_session: 'First sessions', return: 'Returns', remind: 'Reminders', nudge: 'Captain nudges', inapp: 'Inside Instagram', escape: 'Left Instagram', qr: 'Practice QR' };
 const ON_SITE = /(^|\.|--)lanzaapp\.netlify\.app$|^localhost$|^127\./.test(location.hostname);
 const $ = (id) => document.getElementById(id);
 const sum = (o) => Object.values(o || {}).reduce((a, n) => a + n, 0);
@@ -319,7 +319,7 @@ function render(d) {
   $('tOpen7').textContent = fmt(wk(0, 7)); $('tOpen7D').innerHTML = delta(wk(0, 7), wk(7, 14), 'week before');
   $('tStrava').textContent = fmt(tot.strava_post); $('tStravaD').innerHTML = `${fmt(tot.story)} story shares`;
   chart(days);
-  const cols = ['open', 'session', 'install', 'strava_post', 'team_join'];
+  const cols = ['first_open', 'open', 'first_session', 'session', 'install', 'strava_post', 'team_join'];
   $('src').innerHTML = '<tr><th>Source</th>' + cols.map((e) => `<th>${NAMES[e]}</th>`).join('') + '</tr>' +
     Object.entries(src).sort((a, b) => sum(b[1]) - sum(a[1])).map(([s, v]) => `<tr><td>${esc(s)}</td>${cols.map((e) => `<td>${fmt(v[e])}</td>`).join('')}</tr>`).join('');
   $('ev').innerHTML = '<tr><th>Event</th><th>Today</th><th>7 days</th><th>30 days</th></tr>' +
